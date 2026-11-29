@@ -491,7 +491,7 @@ async function renderList(){
  $('#spList').innerHTML=[...new Set(records.map(r=>r.species).filter(Boolean))].map(x=>`<option value="${e(x)}">`).join('');
  $('#cnt').textContent=`保存中の記録：${records.length}件`;drawList();renderBk();renderTrip();
 }
-function fillTr(){const sl=$('#fq_tr'),v=sl.value;sl.innerHTML='<option value="">特定の釣行：すべて</option>'+[...trips].sort((a,b)=>b.start-a.start).map(t=>`<option value="${t.id}">${fmt(t.start).slice(5,10)} ${e((t.place||'場所不明').slice(-8))}${t.kind?'（'+t.kind+'）':''}</option>`).join('');sl.value=[...sl.options].some(o=>o.value===v)?v:''}
+function fillTr(){const sl=$('#fq_tr'),v=sl.value;sl.innerHTML='<option value="">特定の釣行：すべて</option>'+[...trips].sort((a,b)=>b.start-a.start).map(t=>`<option value="${t.id}">${fmt(t.start).slice(5,10)} ${e(t.place||'場所不明')}${t.kind?'（'+t.kind+'）':''}</option>`).join('');sl.value=[...sl.options].some(o=>o.value===v)?v:''}
 let shownList=[];
 function drawList(){fillTr();const f={tr:$('#fq_tr').value,q:$('#q').value.trim().toLowerCase(),sp:$('#fq_sp').value,tn:$('#fq_tn').value,pr:+$('#fq_pr').value||0,st:$('#fq_st').value,wh:$('#fq_wh').value,kd:$('#fq_kd').value},best={};
  records.forEach(r=>{const z=parseFloat(r.size)||0;if(r.species&&z>(best[r.species]||0))best[r.species]=z});
@@ -707,7 +707,7 @@ $('#pN').onchange=buildPrint;$('#pM').onchange=async()=>{cfg.pm4=$('#pM').value;
 /* ---------- リンクのコピー ---------- */
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-copy]');if(!b)return;const u=document.querySelector(b.dataset.copy).href,t=b.textContent;
  try{await navigator.clipboard.writeText(u);b.textContent='✔ コピーしました';setTimeout(()=>b.textContent=t,2000)}catch(x){prompt('このURLをコピーしてください',u)}});
-const VER='2026-11-25a';
+const VER='2026-11-29a';
 /* ---------- ホーム画面アイコン ---------- */
 const ICON_BG=['#1d6f78','#14293a','#c0392b','#f0b429','#2e7d32','#6a4c93'],ICON_SY=['🎣','🐟','🐠','🌊','⚓','🦑','🦈','🛟'];
 let icn={bg:'#1d6f78',sym:'🎣',img:null,name:'釣果ノート'};

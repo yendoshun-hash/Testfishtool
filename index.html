@@ -160,7 +160,7 @@ body.night #locbg::after{background:linear-gradient(180deg,rgba(30,16,16,.74),rg
  <div id="recB">
  <div class="card" id="flt"><input id="q" type="search" placeholder="🔍 魚種・場所・メモ・タックルで検索" autocomplete="off">
   <div class="two" style="margin-top:8px"><select id="fq_sp"><option value="">魚種：すべて</option></select><select id="fq_tn"><option value="">潮名：すべて</option><option>大潮</option><option>中潮</option><option>小潮</option><option>長潮</option><option>若潮</option></select></div>
-  <div class="two" style="margin-top:8px"><select id="fq_pr"><option value="">期間：すべて</option><option value="30">直近30日</option><option value="90">直近90日</option><option value="365">直近1年</option></select><select id="fq_st"><option value="">状態：すべて</option><option value="later">追記待ちのみ</option><option value="pb">自己ベストのみ</option></select></div>
+  <div class="two" style="margin-top:8px"><select id="fq_pr"><option value="">期間：すべて</option><option value="30">直近30日</option><option value="90">直近90日</option><option value="365">直近1年</option></select><select id="fq_st"><option value="">状態：すべて</option><option value="later">追記待ちのみ</option><option value="pb">自己ベストのみ</option><option value="rain">雨後（24h降水1mm以上）のみ</option></select></div>
   <div class="two" style="margin-top:8px"><select id="fq_wh"><option value="">釣った人：すべて</option></select><select id="fq_kd"><option value="">釣行の種類：すべて</option><option value="ソロ">ソロ釣行</option><option value="家族">家族釣行</option><option value="なし">釣行なし</option></select></div>
   <div style="margin-top:8px"><select id="fq_tr" aria-label="特定の釣行"></select></div>
   <div class="row" style="margin-top:6px;align-items:center"><div id="fq_n" class="sub" style="flex:1"></div><button id="fq_clr" class="ghost" style="min-height:40px;flex:0 0 auto;font-size:14px" hidden>✕ 絞り込みをクリア</button></div></div>
@@ -201,6 +201,7 @@ body.night #locbg::after{background:linear-gradient(180deg,rgba(30,16,16,.74),rg
   <div class="two"><div><label for="f_wx">天気</label><input id="f_wx"></div><div><label for="f_temp">気温（℃）</label><input id="f_temp" inputmode="decimal"></div></div>
   <label for="f_wind">風</label><input id="f_wind">
   <div class="two"><div><label for="f_wave">波高（m）</label><input id="f_wave" inputmode="decimal"></div><div><label for="f_sst">海水温（℃）</label><input id="f_sst" inputmode="decimal"></div></div>
+  <div class="two"><div><label for="f_rain">24時間の降水量（mm）</label><input id="f_rain" inputmode="decimal"></div><div><label for="f_rago">最後の雨</label><input id="f_rago"></div></div>
   <label for="f_tide">潮汐</label><input id="f_tide">
  </div>
  <label for="f_memo">メモ（仕掛け・エサ・状況）</label>
@@ -449,7 +450,7 @@ function renderWx(){
  <div class="tile"><b>${e(w.dir)}</b><span>風向</span></div>
  <div class="tile"><b>${e(w.spd)} m/s</b><span>風速</span></div>
  <div class="tile"><b>${e(w.wave)} m</b><span>波高</span></div>
- <div class="tile"><b>${e(w.sst)}℃</b><span>海面水温</span></div></div>`;
+ <div class="tile"><b>${e(w.sst)}℃</b><span>海面水温</span></div><div class="tile"><b>${e(w.rain||'—')} mm</b><span>24h降水</span></div><div class="tile"><b>${e(w.rainAgo||'—')}</b><span>最後の雨</span></div><div class="tile"><b>${rainTxt(w.rain)}</b><span>雨の有無</span></div></div>`;
  $('#hours').innerHTML=env.hours.map(h=>`<div class="hr">${e(h.t)}<i>${h.icon}</i><b>${e(h.temp)}℃</b><br><em>☔${e(h.pop)}%</em></div>`).join('');
 }
 const jmaURL=c=>{const a=new Date(),b=new Date(Date.now()+2*864e5);return `https://www.data.jma.go.jp/kaiyou/db/tide/suisan/suisan.php?stn=${c}&ys=${a.getFullYear()}&ms=${a.getMonth()+1}&ds=${a.getDate()}&ye=${b.getFullYear()}&me=${b.getMonth()+1}&de=${b.getDate()}`};
@@ -496,10 +497,10 @@ let shownList=[];
 function drawList(){fillTr();const f={tr:$('#fq_tr').value,q:$('#q').value.trim().toLowerCase(),sp:$('#fq_sp').value,tn:$('#fq_tn').value,pr:+$('#fq_pr').value||0,st:$('#fq_st').value,wh:$('#fq_wh').value,kd:$('#fq_kd').value},best={};
  records.forEach(r=>{const z=parseFloat(r.size)||0;if(r.species&&z>(best[r.species]||0))best[r.species]=z});
  const ok=r=>{if(f.tr&&String(r.tripId)!==f.tr)return false;if(f.sp&&r.species!==f.sp)return false;if(f.wh&&r.who!==f.wh)return false;if(f.kd){const tp=trips.find(t=>t.id===r.tripId);if(f.kd==='なし'?!!tp:!(tp&&tp.kind===f.kd))return false}if(f.tn&&tName(r)!==f.tn)return false;if(f.pr&&Date.now()-r.ts>f.pr*864e5)return false;
-  if(f.st==='later'&&!r.later)return false;if(f.st==='pb'&&!(r.species&&parseFloat(r.size)>0&&parseFloat(r.size)===best[r.species]))return false;
+  if(f.st==='later'&&!r.later)return false;if(f.st==='rain'&&!(parseFloat(r.rain)>=1))return false;if(f.st==='pb'&&!(r.species&&parseFloat(r.size)>0&&parseFloat(r.size)===best[r.species]))return false;
   if(f.q){const hay=[r.species,r.place,r.port,r.memo,r.rod,r.reel,r.lt,r.lw,r.bait,r.wt,r.col,r.wx,r.wind,r.tide].join(' ').toLowerCase();if(!f.q.split(/\s+/).every(w=>hay.includes(w)))return false}return true};
  const list=records.filter(ok);shownList=list;$('#fq_clr').hidden=!Object.values(f).some(Boolean);$('#bPrint').textContent=list.length<records.length?`🖨 PDF（${list.length}件）`:'🖨 PDF';$('#fq_n').textContent=records.length?`${list.length} / ${records.length}件`:'';
- $('#list').innerHTML=list.length?list.map(r=>{const tn=tName(r),z=parseFloat(r.size)||0;return `<button class="item" data-id="${r.id}">${r.photo?`<img src="${r.photo}" alt="">`:'<div class="ni">写真なし</div>'}<div><b>${e(r.species||'魚種未記入')}${r.size?'　'+e(r.size)+'cm':''}${r.count?'　×'+e(r.count):''}</b><span>${fmt(r.ts)}</span><span>${e(r.place)}</span><div class="tg">${r.who?`<i>👤 ${e(r.who)}</i>`:''}${kindOf(r)?`<i>${e(kindOf(r))}</i>`:''}${tn!=='不明'?`<i>${tn}</i>`:''}${r.species&&z&&z===best[r.species]?'<i class="pb">🏆自己ベスト</i>':''}${r.later?'<i class="lt">⏳追記待ち</i>':''}</div></div></button>`}).join(''):`<div class="empty">${records.length?'条件に合う記録がありません。':'まだ記録がありません。<br>下のボタンから最初の1匹を記録しましょう。'}</div>`}
+ $('#list').innerHTML=list.length?list.map(r=>{const tn=tName(r),z=parseFloat(r.size)||0;return `<button class="item" data-id="${r.id}">${r.photo?`<img src="${r.photo}" alt="">`:'<div class="ni">写真なし</div>'}<div><b>${e(r.species||'魚種未記入')}${r.size?'　'+e(r.size)+'cm':''}${r.count?'　×'+e(r.count):''}</b><span>${fmt(r.ts)}</span><span>${e(r.place)}</span><div class="tg">${r.who?`<i>👤 ${e(r.who)}</i>`:''}${kindOf(r)?`<i>${e(kindOf(r))}</i>`:''}${parseFloat(r.rain)>=1?`<i>☔ ${e(r.rain)}mm</i>`:''}${tn!=='不明'?`<i>${tn}</i>`:''}${r.species&&z&&z===best[r.species]?'<i class="pb">🏆自己ベスト</i>':''}${r.later?'<i class="lt">⏳追記待ち</i>':''}</div></div></button>`}).join(''):`<div class="empty">${records.length?'条件に合う記録がありません。':'まだ記録がありません。<br>下のボタンから最初の1匹を記録しましょう。'}</div>`}
 ['#q','#fq_sp','#fq_tn','#fq_pr','#fq_st','#fq_wh','#fq_kd','#fq_tr'].forEach(x=>$(x).addEventListener(x==='#q'?'input':'change',drawList));
 
 /* ---------- 環境データ取得 ---------- */
@@ -521,11 +522,12 @@ async function refresh(){
   env.place=[pref,city!==pref?city:'',town].filter(Boolean).join('')||'地名不明';renderLoc()})(),
  (async()=>{ // 天気＋海象
   const [a,b]=await Promise.allSettled([
-   J(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability&wind_speed_unit=ms&timezone=auto&forecast_days=2`),
+   J(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,weather_code,precipitation_probability,precipitation&wind_speed_unit=ms&timezone=auto&forecast_days=2&past_days=1`),
    J(`https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&current=wave_height,sea_surface_temperature&hourly=sea_level_height_msl&forecast_days=2&timezone=auto`)]);
-  const w={icon:'❔',label:'—',temp:'—',dir:'—',spd:'—',wave:'—',sst:'—'};
+  const w={icon:'❔',label:'—',temp:'—',dir:'—',spd:'—',wave:'—',sst:'—',rain:'—',rainAgo:'—'};
   if(a.status==='fulfilled'){const c=a.value.current,[ic,lb]=wxInfo(c.weather_code);Object.assign(w,{icon:ic,label:lb,temp:c.temperature_2m.toFixed(1),dir:dir16(c.wind_direction_10m),spd:c.wind_speed_10m.toFixed(1)});
    const H=a.value.hourly,cut=c.time.slice(0,13);let i=H.time.findIndex(t=>t.slice(0,13)>=cut);if(i<0)i=0;
+   {const pr=H.precipitation||[];let sm=0,ag=null,ok=false;for(let k=0;k<24&&i-k>=0;k++){const v=pr[i-k];if(v==null)continue;ok=true;sm+=v;if(ag==null&&v>=0.1)ag=k}if(ok){w.rain=sm.toFixed(1);w.rainAgo=ag==null?'なし':ag===0?'今':ag+'時間前'}}
    env.hours=H.time.slice(i,i+24).map((t,k)=>({t:t.slice(11,16),icon:wxInfo(H.weather_code[i+k])[0],temp:Math.round(H.temperature_2m[i+k]),pop:H.precipitation_probability[i+k]??'—'}))}
   if(b.status==='fulfilled'&&b.value.hourly&&b.value.hourly.sea_level_height_msl){const T=b.value.hourly.time,Y=b.value.hourly.sea_level_height_msl,ex=[];
    for(let i=1;i<Y.length-1;i++){if(Y[i]==null||Y[i-1]==null||Y[i+1]==null)continue;const hi=Y[i]>Y[i-1]&&Y[i]>=Y[i+1],lo=Y[i]<Y[i-1]&&Y[i]<=Y[i+1];
@@ -534,8 +536,8 @@ async function refresh(){
   if(a.status!=='fulfilled'){env.wxErr='気象データを取得できませんでした：'+(a.reason&&a.reason.message||'通信エラー')+'（HTTPSで開いているか確認してください）'}
   if(a.status!=='fulfilled'&&b.status!=='fulfilled'){env.wxErr=env.w?'通信できないため、保存済みの情報を表示中':'気象データを取得できませんでした';renderWx();return}
   if(a.status==='fulfilled')env.updW=Date.now();if(b.status==='fulfilled'&&b.value.current)env.updM=Date.now();
-  const nw={};Object.keys(w).forEach(k=>{if(w[k]!=='—')nw[k]=w[k]});env.w=Object.assign({icon:'❔',label:'—',temp:'—',dir:'—',spd:'—',wave:'—',sst:'—'},env.w||{},nw);
-  const W=env.w;env.wx=W.label==='—'?'':W.label;env.temp=W.temp==='—'?'':W.temp;env.windTxt=W.dir==='—'?'':`${W.dir}の風 ${W.spd}m/s`;env.wave=W.wave==='—'?'':W.wave;env.sst=W.sst==='—'?'':W.sst;
+  const nw={};Object.keys(w).forEach(k=>{if(w[k]!=='—')nw[k]=w[k]});env.w=Object.assign({icon:'❔',label:'—',temp:'—',dir:'—',spd:'—',wave:'—',sst:'—',rain:'—',rainAgo:'—'},env.w||{},nw);
+  const W=env.w;env.wx=W.label==='—'?'':W.label;env.temp=W.temp==='—'?'':W.temp;env.windTxt=W.dir==='—'?'':`${W.dir}の風 ${W.spd}m/s`;env.wave=W.wave==='—'?'':W.wave;env.sst=W.sst==='—'?'':W.sst;env.rain=W.rain==='—'?'':W.rain;env.rainAgo=W.rainAgo==='—'?'':W.rainAgo;
   if(a.status==='fulfilled')env.stale=0;
   renderWx()})()];
  await Promise.allSettled(jobs);
@@ -597,15 +599,15 @@ let formFrom='home',formY=0;
 const backForm=()=>{show(formFrom);if(formFrom==='rec')window.scrollTo(0,formY)};
 function openForm(r,pp){formFrom=document.body.dataset.v==='rec'?'rec':'home';formY=window.scrollY||0;
  cur=r||null;photo=r?r.photo||null:null;orig=origT=null;$('#bOrig').hidden=true;$('#envNote').textContent=r?'':(env.noteTxt||'');
- const v=r||{ts:Date.now(),species:'',size:'',count:'',place:env.place,port:env.portTxt,wx:env.wx,temp:env.temp,wind:env.windTxt,wave:env.wave,sst:env.sst,tide:env.tideTxt,memo:''};
+ const v=r||{ts:Date.now(),species:'',size:'',count:'',place:env.place,port:env.portTxt,wx:env.wx,temp:env.temp,wind:env.windTxt,wave:env.wave,sst:env.sst,tide:env.tideTxt,rain:env.rain,rainAgo:env.rainAgo,memo:''};
  $('#f_sp').value=v.species;$('#f_size').value=v.size;$('#f_cnt').value=v.count;$('#f_ts').value=toLocalIn(v.ts);
  $('#f_place').value=v.place||'';$('#f_port').value=v.port||'';$('#f_wx').value=v.wx||'';$('#f_temp').value=v.temp??'';$('#f_wind').value=v.wind||'';
- $('#f_wave').value=v.wave??'';$('#f_sst').value=v.sst??'';$('#f_tide').value=v.tide||'';$('#f_memo').value=v.memo||'';TK.forEach(t=>setTk(t[0],r?(r[t[0]]||''):dflt(pp,t[0])));
+ $('#f_wave').value=v.wave??'';$('#f_sst').value=v.sst??'';$('#f_tide').value=v.tide||'';$('#f_rain').value=v.rain??'';$('#f_rago').value=v.rainAgo||'';$('#f_memo').value=v.memo||'';TK.forEach(t=>setTk(t[0],r?(r[t[0]]||''):dflt(pp,t[0])));
  lensUp();$('#fTitle').textContent=r?'記録を編集':'釣果を記録';$('#bDel').hidden=!r;showPhoto();show('form');
 }
 async function save(){
  const ts=new Date($('#f_ts').value).getTime()||Date.now();
- const rec=Object.assign({},cur||{},{ts,photo,species:$('#f_sp').value.trim(),size:$('#f_size').value.trim(),count:$('#f_cnt').value.trim(),place:$('#f_place').value.trim(),port:$('#f_port').value.trim(),wx:$('#f_wx').value.trim(),temp:$('#f_temp').value.trim(),wind:$('#f_wind').value.trim(),wave:$('#f_wave').value.trim(),sst:$('#f_sst').value.trim(),tide:$('#f_tide').value.trim(),memo:$('#f_memo').value.trim(),rod:getTk('rod'),bait:getTk('bait'),wt:getTk('wt'),col:getTk('col'),who:getTk('who'),reel:getTk('reel'),lt:getTk('lt'),lw:getTk('lw'),lat:cur?cur.lat:env.lat,lon:cur?cur.lon:env.lon});
+ const rec=Object.assign({},cur||{},{ts,photo,species:$('#f_sp').value.trim(),size:$('#f_size').value.trim(),count:$('#f_cnt').value.trim(),place:$('#f_place').value.trim(),port:$('#f_port').value.trim(),wx:$('#f_wx').value.trim(),temp:$('#f_temp').value.trim(),wind:$('#f_wind').value.trim(),wave:$('#f_wave').value.trim(),sst:$('#f_sst').value.trim(),tide:$('#f_tide').value.trim(),rain:$('#f_rain').value.trim(),rainAgo:$('#f_rago').value.trim(),memo:$('#f_memo').value.trim(),rod:getTk('rod'),bait:getTk('bait'),wt:getTk('wt'),col:getTk('col'),who:getTk('who'),reel:getTk('reel'),lt:getTk('lt'),lw:getTk('lw'),lat:cur?cur.lat:env.lat,lon:cur?cur.lon:env.lon});
  rec.later=!(rec.species||rec.photo);if(!cur){const t=curTrip();if(t)rec.tripId=t.id}
  const pb=isPB(rec);
  try{await put(rec)}catch(x){alert('保存に失敗しました：'+x.message);return}
@@ -668,7 +670,7 @@ $('#tkSave').onclick=async()=>{cfg.tkOpts={};TK.filter(t=>t[0]!=='who').forEach(
 $('#tkRst').onclick=async()=>{delete cfg.tkOpts;await kvSet('cfg',cfg);buildTk();openSet();toast('初期の選択肢に戻しました')};
 $('#tripc').onclick=async ev=>{if(ev.target.closest('#bTripX')){const t0=curTrip();if(t0&&confirm('この釣行の開始を取り消します（釣行を削除します）。よろしいですか？')){await delTrip(t0.id);toast('釣行を取り消しました')}return}
  if(!ev.target.closest('#bTrip'))return;const t=curTrip();
- if(!t){if(!kindSel){$('#mKind').classList.add('on');return}const st0=Date.now();await freshEnv(7000);trips.push({id:st0,start:st0,kind:kindSel,place:env.place||'',port:env.portTxt||'',tn:(env.tideShort||'').split('・')[0],tide:env.tideTxt||'',wx:env.wx||'',temp:env.temp||'',wind:env.windTxt||'',wave:env.wave||'',sst:env.sst||'',lat:env.lat,lon:env.lon});kindSel=null;await saveTrips();renderTrip();toast('🎣 釣行を開始しました')}
+ if(!t){if(!kindSel){$('#mKind').classList.add('on');return}const st0=Date.now();await freshEnv(7000);trips.push({id:st0,start:st0,kind:kindSel,place:env.place||'',port:env.portTxt||'',tn:(env.tideShort||'').split('・')[0],tide:env.tideTxt||'',wx:env.wx||'',temp:env.temp||'',wind:env.windTxt||'',wave:env.wave||'',sst:env.sst||'',rain:env.rain||'',rainAgo:env.rainAgo||'',lat:env.lat,lon:env.lon});kindSel=null;await saveTrips();renderTrip();toast('🎣 釣行を開始しました')}
  else{t.end=Date.now();await saveTrips();const n=records.filter(r=>r.tripId===t.id).length;renderTrip();toast(n?`釣行を終了（釣果 ${n}件）`:'釣行を終了（ボウズ）')}};
 $('#fq_clr').onclick=()=>{$('#q').value='';['#fq_sp','#fq_tn','#fq_pr','#fq_st','#fq_wh','#fq_kd','#fq_tr'].forEach(x=>$(x).value='');drawList()};
 $('#fBack').onclick=backForm;$('#sBack').onclick=()=>show('home');$('#pBack').onclick=()=>show('home');
@@ -707,7 +709,7 @@ $('#pN').onchange=buildPrint;$('#pM').onchange=async()=>{cfg.pm4=$('#pM').value;
 /* ---------- リンクのコピー ---------- */
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-copy]');if(!b)return;const u=document.querySelector(b.dataset.copy).href,t=b.textContent;
  try{await navigator.clipboard.writeText(u);b.textContent='✔ コピーしました';setTimeout(()=>b.textContent=t,2000)}catch(x){prompt('このURLをコピーしてください',u)}});
-const VER='2026-11-29a';
+const VER='2026-12-03a';
 /* ---------- ホーム画面アイコン ---------- */
 const ICON_BG=['#1d6f78','#14293a','#c0392b','#f0b429','#2e7d32','#6a4c93'],ICON_SY=['🎣','🐟','🐠','🌊','⚓','🦑','🦈','🛟'];
 let icn={bg:'#1d6f78',sym:'🎣',img:null,name:'釣果ノート'};
@@ -809,12 +811,12 @@ function renderWarn(){const w=env.w,b=$('#warn');if(!w){b.hidden=true;return}con
  if(parseFloat(w.spd)>=ww)m.push(`風 ${w.spd}m/s（基準 ${ww}）`);if(parseFloat(w.wave)>=wv)m.push(`波高 ${w.wave}m（基準 ${wv}）`);
  b.hidden=!m.length;b.innerHTML='⚠ 荒れ注意：'+m.join('／')+'<br><small>無理をせず、安全を最優先にしてください。</small>'}
 function renderBk(){const d=cfg.lastBk?(Date.now()-cfg.lastBk)/864e5:999,b=$('#bkn');b.hidden=!(records.length>0&&d>30);if(!b.hidden)$('#bknT').textContent=cfg.lastBk?`💾 最後のバックアップから${Math.floor(d)}日たっています`:'💾 まだバックアップを書き出していません'}
-const saveEnv=()=>kvSet('envc',{t:Date.now(),lat:env.lat,lon:env.lon,place:env.place,muni:env.muni,w:env.w,hours:env.hours,wx:env.wx,temp:env.temp,windTxt:env.windTxt,wave:env.wave,sst:env.sst,om:env.om,updW:env.updW,updM:env.updM}).catch(()=>{});
+const saveEnv=()=>kvSet('envc',{t:Date.now(),lat:env.lat,lon:env.lon,place:env.place,muni:env.muni,w:env.w,hours:env.hours,wx:env.wx,temp:env.temp,windTxt:env.windTxt,wave:env.wave,sst:env.sst,om:env.om,updW:env.updW,updM:env.updM,rain:env.rain,rainAgo:env.rainAgo}).catch(()=>{});
 const loadTrips=async()=>{trips=(await kvGet('trips'))||[]},saveTrips=()=>kvSet('trips',trips),curTrip=()=>trips.find(t=>!t.end);
 function renderTrip(){const t=curTrip(),c=$('#tripc');
  c.innerHTML=t?`<h2>釣行中${t.kind?'（'+e(t.kind)+'）':''}</h2><div class="big" style="font-size:19px">${hm(t.start)}〜（${hmm(Date.now()-t.start)}経過）</div><div class="sub">${e(t.place||'')}　釣果 ${records.filter(r=>r.tripId===t.id).length}件</div><button id="bTrip" class="warn" style="width:100%;margin-top:8px">釣行を終了</button><button id="bTripX" class="ghost" style="width:100%;margin-top:8px">開始を取り消す（削除）</button>`
  :'<h2>釣行</h2><div class="sub">「釣行を開始」で条件を保存します。釣れなかった日（ボウズ）も統計に入ります。</div><button id="bTrip" class="pri" style="width:100%;margin-top:8px">🎣 釣行を開始</button>'}
-async function quick(pp){const r={ts:Date.now(),species:'',size:'',count:'',place:env.place||'',port:env.portTxt||'',wx:env.wx||'',temp:env.temp??'',wind:env.windTxt||'',wave:env.wave??'',sst:env.sst??'',tide:env.tideTxt||'',memo:'',lat:env.lat,lon:env.lon,later:true};
+async function quick(pp){const r={ts:Date.now(),species:'',size:'',count:'',place:env.place||'',port:env.portTxt||'',wx:env.wx||'',temp:env.temp??'',wind:env.windTxt||'',wave:env.wave??'',sst:env.sst??'',tide:env.tideTxt||'',rain:env.rain||'',rainAgo:env.rainAgo||'',memo:'',lat:env.lat,lon:env.lon,later:true};
  TK.forEach(t=>r[t[0]]=dflt(pp,t[0]));const t=curTrip();if(t)r.tripId=t.id;await put(r);await renderList();toast('⚡ 記録しました（写真・魚種はあとで追記）')}
 function isPB(rec){const z=parseFloat(rec.size);if(!rec.species||!(z>0))return false;const mx=Math.max(0,...records.filter(r=>r.species===rec.species&&r.id!==rec.id).map(r=>parseFloat(r.size)||0));return mx>0&&z>mx}
 const fishN=r=>parseInt(r.count)||1;
@@ -823,6 +825,31 @@ const hrOf=r=>{const h=new Date(r.ts).getHours();return h>=4&&h<9?'朝(4〜9時)
 const D8=['北','北東','東','南東','南','南西','西','北西'];
 const windDir=r=>{const m=(r.wind||'').match(/^(北北東|東北東|東南東|南南東|南南西|西南西|西北西|北北西|北東|南東|南西|北西|北|東|南|西)/);if(!m)return'不明';const i=DIRS.indexOf(m[1]);return i<0?'不明':D8[Math.round(i/2)%8]};
 const bin=(v,st,u)=>{const x=parseFloat(v);if(isNaN(x))return'不明';const a=Math.floor(x/st)*st;return`${a}〜${a+st}${u}`};
+const RK={rain:'',tn:'',wd:'',tp:'',st:'',mo:'',hr:'',sp:''};
+const rainTxt=mm=>{const x=parseFloat(mm);return isNaN(x)?'—':x<0.5?'なし':x<5?'小雨':x<20?'雨':x<50?'まとまった雨':'大雨'};
+const rainBin=mm=>{const x=parseFloat(mm);return isNaN(x)?'不明':x<1?'雨なし(1mm未満)':x<10?'1〜10mm':x<30?'10〜30mm':'30mm〜'};
+function rankCardHTML(){const T=trips,uq=f=>[...new Set(T.map(f).filter(x=>x&&x!=='不明'))],nm=(a,b)=>parseFloat(a)-parseFloat(b),V=a=>a.map(x=>[x,x]);
+ const opt=(id,lb,vals)=>`<select id="rk_${id}" aria-label="${lb}"><option value="">${lb}：すべて</option>${vals.map(v=>`<option value="${e(v[0])}"${v[0]===RK[id]?' selected':''}>${e(v[1])}</option>`).join('')}</select>`;
+ const tns=['大潮','中潮','小潮','長潮','若潮'].filter(x=>T.some(t=>t.tn===x)),wds=D8.filter(x=>T.some(t=>windDir(t)===x)),tps=uq(t=>bin(t.temp,5,'℃')).sort(nm),sts=uq(t=>bin(t.sst,2,'℃')).sort(nm),
+  mos=[...new Set(T.map(t=>new Date(t.start).getMonth()+1))].sort((a,b)=>a-b),hrs=['朝(4〜9時)','昼(9〜15時)','夕(15〜19時)','夜(19〜4時)'].filter(x=>T.some(t=>hrOf({ts:t.start})===x)),sps=[...new Set(records.map(r=>r.species).filter(Boolean))];
+ return `<div class="card" id="rkc"><h2>🎯 条件別 釣り場ランキング</h2><div class="sub" style="margin-bottom:8px">条件を選ぶと、その条件の釣行だけで、場所ごとの期待度を並べます。釣行を開始して記録した分が対象です。</div>
+ <button id="rk_rainb" class="ghost" style="width:100%;margin-bottom:8px">☔ 雨後ランキング（24時間に1mm以上の雨）</button>
+ <div class="two">${opt('rain','雨(24h)',[['any','雨あり(1mm〜)'],['heavy','まとまった雨(10mm〜)'],['none','雨なし(1mm未満)']])}${opt('tn','潮名',V(tns))}</div>
+ <div class="two" style="margin-top:8px">${opt('wd','風向',V(wds))}${opt('tp','気温',V(tps))}</div>
+ <div class="two" style="margin-top:8px">${opt('st','水温',V(sts))}${opt('mo','月',mos.map(m=>[String(m),m+'月']))}</div>
+ <div class="two" style="margin-top:8px">${opt('hr','時間帯',V(hrs))}${opt('sp','魚種',V(sps))}</div>
+ <button id="rk_clr" class="ghost" style="width:100%;margin-top:8px">条件をクリア</button><div id="rkR" style="margin-top:10px"></div></div>`}
+function drawRank(){const box=$('#rkR');if(!box)return;
+ const m=t=>{if(RK.rain){const r=parseFloat(t.rain);if(isNaN(r))return false;if(RK.rain==='none'&&r>=1)return false;if(RK.rain==='any'&&r<1)return false;if(RK.rain==='heavy'&&r<10)return false}
+  if(RK.tn&&t.tn!==RK.tn)return false;if(RK.wd&&windDir(t)!==RK.wd)return false;if(RK.tp&&bin(t.temp,5,'℃')!==RK.tp)return false;if(RK.st&&bin(t.sst,2,'℃')!==RK.st)return false;
+  if(RK.mo&&String(new Date(t.start).getMonth()+1)!==RK.mo)return false;if(RK.hr&&hrOf({ts:t.start})!==RK.hr)return false;return true};
+ const T=trips.filter(t=>t.end&&m(t)),by={};
+ T.forEach(t=>{const k=t.place||'場所不明',n=records.filter(r=>r.tripId===t.id&&(!RK.sp||r.species===RK.sp)).reduce((a,r)=>a+fishN(r),0),o=by[k]||(by[k]={n:0,f:0,h:0});o.n++;o.f+=n;if(n>0)o.h++});
+ const ks=Object.keys(by),gl=T.length?ks.reduce((a,k)=>a+by[k].f,0)/T.length:0,mm=2;
+ const rows=ks.map(k=>({k,n:by[k].n,f:by[k].f,h:by[k].h,a:by[k].f/by[k].n,x:(by[k].f+mm*gl)/(by[k].n+mm)})).sort((a,b)=>b.x-a.x||b.n-a.n),mx=Math.max(.01,...rows.map(r=>r.x));
+ box.innerHTML=`<div class="sub">条件に合う釣行：${T.length}回</div>`+(rows.length?rows.map((r,i)=>{const st=Math.max(1,Math.round(r.x/mx*5));return `<div style="margin:10px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>${i+1}. ${e(r.k)}</b><span>${'★'.repeat(st)}${'☆'.repeat(5-st)}</span></div><div style="background:var(--foam);height:12px;border-radius:6px;overflow:hidden;margin:4px 0"><s style="display:block;height:100%;width:${r.x/mx*100}%;background:var(--buoy);text-decoration:none"></s></div><small class="sub">平均${r.a.toFixed(1)}匹/回・釣れた${r.h}/${r.n}回${r.n<3?'（回数が少ないので参考値）':''}</small></div>`}).join('')+'<div class="sub">★は、回数の少ない場所を割り引いた、1回あたり匹数の相対評価です。</div>':'<div class="sub">条件に合う釣行がありません。'+(RK.rain?'（雨量は、このバージョン以降に開始した釣行に記録されます）':'')+'</div>')}
+$('#statB').addEventListener('change',ev=>{const t=ev.target;if(t.id&&t.id.indexOf('rk_')===0&&t.tagName==='SELECT'){RK[t.id.slice(3)]=t.value;drawRank()}});
+$('#statB').addEventListener('click',ev=>{const b=ev.target.closest('#rk_rainb'),c=ev.target.closest('#rk_clr');if(!b&&!c)return;if(b)RK.rain='any';else Object.keys(RK).forEach(k=>RK[k]='');$('#rkc').outerHTML=rankCardHTML();drawRank()});
 const HI=[['釣った人',r=>r.who||'不明'],['釣行',r=>kindOf(r)||'不明'],['潮名',tName],['時間帯',hrOf],['潮の向き',stageOf],['風向',windDir],['気温',r=>bin(r.temp,5,'℃')],['水温',r=>bin(r.sst,2,'℃')],['場所',r=>r.place||'不明']];
 let stSp='';
 function hiHTML(){const rs=records.filter(r=>r.species===stSp);if(!rs.length)return'';const tot=rs.reduce((a,r)=>a+fishN(r),0);
@@ -830,7 +857,8 @@ function hiHTML(){const rs=records.filter(r=>r.species===stSp);if(!rs.length)ret
   const pc=k=>Math.round(m[k]/kn*100);return`<div><small>${l}</small><b>${e(ks[0])}</b><small>${pc(ks[0])}％${ks[1]?`　次点 ${e(ks[1])} ${pc(ks[1])}％`:''}</small></div>`}).join('');
  return`<div class="sub" style="margin-bottom:8px">${e(stSp)}：${rs.length}件・${tot}匹${rs.length<5?'（件数が少ないので参考程度）':''}</div><div class="hl">${tiles}</div>`}
 $('#statB').onchange=ev=>{if(ev.target.id==='st_sp'){stSp=ev.target.value;$('#hiB').innerHTML=hiHTML()}};
-function renderStats(){const R=records,B=$('#statB'),fish=fishN;
+function renderStats(){renderStats0();drawRank()}
+function renderStats0(){const R=records,B=$('#statB'),fish=fishN;
  if(!R.length&&!trips.length){B.innerHTML='<div class="empty">記録がたまると、ここに傾向が出ます。</div>';return}
  const bars=(title,f,order)=>{const m={};if(order)order.forEach(k=>m[k]=0);R.forEach(r=>{const k=f(r);m[k]=(m[k]||0)+fish(r)});
   const ks=order||Object.keys(m).sort((a,b)=>(a==='不明')-(b==='不明')||parseFloat(a)-parseFloat(b));if(!ks.length)return'';
@@ -849,6 +877,7 @@ function renderStats(){const R=records,B=$('#statB'),fish=fishN;
  const whoCard=wl.length&&!(wl.length===1&&wl[0]==='不明')?`<div class="card"><h2>👤 釣った人ランキング</h2><div class="sub" style="margin-bottom:4px">一番大きな魚（最大サイズ順）</div>${wl.map((k,i)=>`<div class="pbr"><b>${i+1}. ${e(k)}</b><span>${W[k].z?W[k].z+'cm':'—'}${W[k].sp?'（'+e(W[k].sp)+'）':''}<br><small>計${W[k].n}匹・${W[k].c}件</small></span></div>`).join('')}</div>`+bars('釣った人ごとの釣果（匹数）',r=>r.who||'不明',wn):'';
  B.innerHTML=`<div class="card"><h2>全体</h2><div class="big" style="font-size:19px">${R.length}件・${R.reduce((a,r)=>a+fish(r),0)}匹・${spl.length}魚種</div>${tr.length?`<div class="sub">釣行 ${tr.length}回／釣れた ${hit}回／ボウズ ${tr.length-hit}回（ボウズ率 ${Math.round((tr.length-hit)/tr.length*100)}％）</div>`:'<div class="sub">ホームの「釣行を開始」を使うと、ボウズの日も数えられます。</div>'}</div>`
  +`<div class="card"><h2>🎯 魚種ごとの釣れた環境</h2>${spl.length?`<select id="st_sp">${spl.map(x=>`<option${x===stSp?' selected':''}>${e(x)}</option>`).join('')}</select><div id="hiB" style="margin-top:10px">${hiHTML()}</div>`:'<div class="sub">魚種を入れた記録がたまると表示されます。</div>'}</div>`
+ +bars('24時間の降水量ごとの釣果',r=>rainBin(r.rain),['雨なし(1mm未満)','1〜10mm','10〜30mm','30mm〜','不明'])+rankCardHTML()
  +kindCard+whoCard
  +`<div class="card"><h2>📍 釣り場ランキング（1釣行あたりの平均釣果）</h2>${rank.length?rank.map((x,i)=>`<div class="pbr"><b>${i+1}. ${e(x.k)}</b><span>${x.a.toFixed(1)}匹／回<br><small>${x.t}釣行・計${x.n}匹</small></span></div>`).join('')+'<div class="sub" style="margin-top:6px">「釣行を開始」して記録した分だけを集計します（ボウズも含みます）。</div>':'<div class="sub">「釣行を開始」して記録すると、場所ごとの平均が出ます。</div>'}</div>`
  +(tn.length?`<div class="card"><h2>潮名ごとの釣行（釣れた割合）</h2>${tn.map(x=>`<div class="bar2"><b>${x.n}</b><div><s style="width:${x.h/x.t*100}%"></s></div><em>${x.h}/${x.t}</em></div>`).join('')}</div>`:'')

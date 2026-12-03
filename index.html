@@ -130,6 +130,8 @@ body.night .hl small{color:#c9857a}
 .loccard>.lba{position:absolute;right:8px;bottom:3px;font-size:9px;color:#4b6270;z-index:1}
 body.night #locbg::after{background:linear-gradient(180deg,rgba(30,16,16,.74),rgba(30,16,16,.5) 60%,rgba(30,16,16,.72))}
 [hidden]{display:none!important}
+#fSave{display:none;position:fixed;right:14px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:8;min-height:60px;padding:0 26px;border-radius:30px;font-size:19px;box-shadow:0 6px 18px #14293a66;border:3px solid #fff}
+body[data-v=form] #fSave{display:inline-flex}
 </style>
 </head>
 <body>
@@ -175,6 +177,7 @@ body.night #locbg::after{background:linear-gradient(180deg,rgba(30,16,16,.74),rg
 </main></section>
 <div class="fab"><button id="bLater" class="warn" style="flex:0 0 36%">⚡ あとで記録</button><button id="bNew" class="pri">＋ 釣果を記録</button></div>
 <nav class="tabs"><button data-t="home">🏠<span>ホーム</span></button><button data-t="rec">📖<span>記録</span></button><button data-t="stat">📊<span>統計</span></button><button data-t="ppl">👤<span>釣り人</span></button><button data-t="set">⚙<span>設定</span></button></nav>
+<button id="fSave" class="pri" aria-label="登録">✔ 登録</button>
 <div id="toast"></div>
 
 <!-- 記録フォーム -->
@@ -603,7 +606,7 @@ function openForm(r,pp){formFrom=document.body.dataset.v==='rec'?'rec':'home';fo
  $('#f_sp').value=v.species;$('#f_size').value=v.size;$('#f_cnt').value=v.count;$('#f_ts').value=toLocalIn(v.ts);
  $('#f_place').value=v.place||'';$('#f_port').value=v.port||'';$('#f_wx').value=v.wx||'';$('#f_temp').value=v.temp??'';$('#f_wind').value=v.wind||'';
  $('#f_wave').value=v.wave??'';$('#f_sst').value=v.sst??'';$('#f_tide').value=v.tide||'';$('#f_rain').value=v.rain??'';$('#f_rago').value=v.rainAgo||'';$('#f_memo').value=v.memo||'';TK.forEach(t=>setTk(t[0],r?(r[t[0]]||''):dflt(pp,t[0])));
- lensUp();$('#fTitle').textContent=r?'記録を編集':'釣果を記録';$('#bDel').hidden=!r;showPhoto();show('form');
+ lensUp();$('#fTitle').textContent=r?'記録を編集':'釣果を記録';$('#fSave').textContent=r?'✔ 保存':'✔ 登録';$('#bDel').hidden=!r;showPhoto();show('form');
 }
 async function save(){
  const ts=new Date($('#f_ts').value).getTime()||Date.now();
@@ -611,7 +614,7 @@ async function save(){
  rec.later=!(rec.species||rec.photo);if(!cur){const t=curTrip();if(t)rec.tripId=t.id}
  const pb=isPB(rec);
  try{await put(rec)}catch(x){alert('保存に失敗しました：'+x.message);return}
- await renderList();backForm();if(pb)toast('🏆 自己ベスト更新！'+rec.species+' '+rec.size+'cm');
+ await renderList();backForm();if(pb)toast('🏆 自己ベスト更新！'+rec.species+' '+rec.size+'cm');else if(rec.later)toast('⏳ 追記待ちとして登録しました（魚種・写真はあとで入れられます）');
 }
 
 /* ---------- バックアップ ---------- */
@@ -683,7 +686,10 @@ const lensUp=()=>{const q=$('#f_sp').value.trim();$('#bLens').href=q?`https://ww
  const la=cur?cur.lat:env.lat,lo=cur?cur.lon:env.lon,pl=$('#f_place').value.trim();$('#bMap').href=la!=null&&lo!=null?`https://www.google.com/maps?q=${la},${lo}`:pl?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pl)}`:'https://www.google.com/maps'};
 $('#f_sp').addEventListener('input',lensUp);$('#f_place').addEventListener('input',lensUp);
 $('#chips').onclick=ev=>{const c=ev.target.dataset.c;if(!c)return;const m=$('#f_memo');m.value+=(m.value&&!/\s$/.test(m.value)?' ':'')+c+' '};
-$('#bSave').onclick=save;
+let saving=false;
+const doSave=async()=>{if(saving)return;saving=true;try{await save()}finally{saving=false}};
+$('#bSave').onclick=doSave;$('#fSave').onclick=doSave;
+if(window.visualViewport){const vv=window.visualViewport,pos=()=>{$('#fSave').style.transform=`translateY(${-Math.max(0,window.innerHeight-vv.height-vv.offsetTop)}px)`};vv.addEventListener('resize',pos);vv.addEventListener('scroll',pos)}
 $('#bDel').onclick=()=>$('#mDel').classList.add('on');
 $('#mDelN').onclick=()=>$('#mDel').classList.remove('on');
 $('#mDelY').onclick=async()=>{$('#mDel').classList.remove('on');if(cur){await del(cur.id);await renderList()}backForm()};
@@ -709,7 +715,7 @@ $('#pN').onchange=buildPrint;$('#pM').onchange=async()=>{cfg.pm4=$('#pM').value;
 /* ---------- リンクのコピー ---------- */
 document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-copy]');if(!b)return;const u=document.querySelector(b.dataset.copy).href,t=b.textContent;
  try{await navigator.clipboard.writeText(u);b.textContent='✔ コピーしました';setTimeout(()=>b.textContent=t,2000)}catch(x){prompt('このURLをコピーしてください',u)}});
-const VER='2026-12-03a';
+const VER='2026-12-04a';
 /* ---------- ホーム画面アイコン ---------- */
 const ICON_BG=['#1d6f78','#14293a','#c0392b','#f0b429','#2e7d32','#6a4c93'],ICON_SY=['🎣','🐟','🐠','🌊','⚓','🦑','🦈','🛟'];
 let icn={bg:'#1d6f78',sym:'🎣',img:null,name:'釣果ノート'};
